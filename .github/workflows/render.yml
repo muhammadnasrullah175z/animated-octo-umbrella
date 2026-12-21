@@ -1,0 +1,184 @@
+# Render episode Asal Rakit: 20 job paralel. Kode & aset diambil dari repo utama (privat) saat run, tidak disalin ke sini.
+# Hanya dipicu manual (workflow_dispatch). Artifact: hanya frame (3 hari), MP4 final dan laporan QC.
+name: render
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: 'Folder episode, mis. 04-mesin-tetas-telur'
+        required: true
+      ref:
+        description: 'Tag/commit repo utama, mis. ep04-siap-render'
+        required: true
+      shards:
+        description: 'Opsional: nomor job yang diulang, mis. 3,7 (kosong = semua)'
+        required: false
+        default: ''
+      uji:
+        description: 'Opsional: uji runner saja, rentang frame mis. 0-9,1880-1889 (tanpa gabung/MP4)'
+        required: false
+        default: ''
+      frames_run:
+        description: 'Opsional (saat ulang sebagian job): ID run sebelumnya untuk mengambil frame job yang tidak diulang'
+        required: false
+        default: ''
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: render-${{ inputs.episode }}
+  cancel-in-progress: false
+env:
+  MAIN_REPO: muhammadnasrullah175z/Asal-rakit
+jobs:
+  siapkan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+      node: ${{ steps.m.outputs.node }}
+      total: ${{ steps.m.outputs.total }}
+      comp: ${{ steps.m.outputs.comp }}
+      timeout: ${{ steps.m.outputs.timeout }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ env.MAIN_REPO }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.ASAL_RAKIT_READ_TOKEN }}
+          path: main
+          sparse-checkout: episodes/${{ inputs.episode }}/render
+          persist-credentials: false
+      - id: m
+        env:
+          EP: ${{ inputs.episode }}
+          ONLY: ${{ inputs.shards }}
+          UJI: ${{ inputs.uji }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          ep = os.environ['EP']; only = [int(x) for x in os.environ.get('ONLY', '').replace(' ', '').split(',') if x]
+          R = json.load(open(f'main/episodes/{ep}/render/render.json'))
+          S = json.load(open(f'main/episodes/{ep}/render/shards.json'))['shards']
+          if only: S = [s for s in S if s['job'] in only]
+          uji = os.environ.get('UJI', '').replace(' ', '')
+          if uji:
+              S = [{'job': 90 + i, 'start': int(r.split('-')[0]), 'end': int(r.split('-')[1])} for i, r in enumerate(uji.split(','))]
+          m = {'include': [{'job': s['job'], 'nn': f"{s['job']:02d}", 'start': s['start'], 'end': s['end']} for s in S]}
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as o:
+              o.write(f"matrix={json.dumps(m)}\nnode={R['node']}\ntotal={R['total_frames']}\ncomp={R['composition']}\ntimeout={R['timeout_minutes_job']}\n")
+          print('job:', [s['job'] for s in S])
+          PY
+  render:
+    needs: siapkan
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ fromJSON(needs.siapkan.outputs.timeout) }}
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.siapkan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ env.MAIN_REPO }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.ASAL_RAKIT_READ_TOKEN }}
+          path: main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ needs.siapkan.outputs.node }}
+          cache: npm
+          cache-dependency-path: main/package-lock.json
+      - name: npm ci
+        working-directory: main
+        run: npm ci --no-audit --no-fund --loglevel=error
+      - name: browser
+        working-directory: main
+        run: npx remotion browser ensure
+      - name: render ${{ matrix.start }}-${{ matrix.end }}
+        working-directory: main
+        run: |
+          start=$(date +%s)
+          npx remotion render src/index.ts ${{ needs.siapkan.outputs.comp }} out/ --sequence --image-format=png \
+            --frames=${{ matrix.start }}-${{ matrix.end }} --gl=swangle --concurrency=1 \
+            --image-sequence-pattern='f_[frame].[ext]' --log=info
+          echo "detik_render=$(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: cek jumlah frame
+        working-directory: main
+        run: |
+          python3 scripts/rename_frames.py out/
+          n=$(ls out/f_*.png | wc -l); want=$(( ${{ matrix.end }} - ${{ matrix.start }} + 1 ))
+          echo "frame $n / $want"; test "$n" -eq "$want"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frames-${{ matrix.nn }}
+          path: main/out/f_*.png
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+  gabung:
+    needs: [siapkan, render]
+    if: inputs.uji == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ env.MAIN_REPO }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.ASAL_RAKIT_READ_TOKEN }}
+          path: main
+          sparse-checkout: |
+            scripts
+            core/tests
+            requirements.txt
+            public/episodes/${{ inputs.episode }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: inputs.frames_run != ''
+        with:
+          pattern: frames-*
+          path: frames
+          merge-multiple: true
+          run-id: ${{ inputs.frames_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: frames-*
+          path: frames
+          merge-multiple: true
+      - name: alat
+        env:
+          EP: ${{ inputs.episode }}
+        run: |
+          echo "NN=${EP:0:2}" >> "$GITHUB_ENV"
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q -r main/requirements.txt
+      - name: tes pascarender (R8, R2, R4) + MP4
+        env:
+          EP: ${{ inputs.episode }}
+          TOTAL: ${{ needs.siapkan.outputs.total }}
+        run: |
+          mkdir -p qc
+          NN=${EP:0:2}
+          bash main/scripts/finalize.sh frames "main/public/episodes/$EP/mix.wav" "ep${NN}-final.mp4" 30
+          set +e
+          python3 main/core/tests/postrender.py frames "$TOTAL" "ep${NN}-final.mp4" "main/public/episodes/$EP/mix.wav" > qc/postrender.json
+          rc=$?
+          set -e
+          ffmpeg -nostdin -loglevel error -i "ep${NN}-final.mp4" -vf "fps=1,scale=216:-1,tile=10x13" -frames:v 1 qc/contact-sheet.jpg || true
+          cat qc/postrender.json | python3 -c "import json,sys;d=json.load(sys.stdin);print({k:v['ok'] for k,v in d.items()})"
+          exit $rc
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: ep${{ env.NN }}-qc
+          path: qc/
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ep${{ env.NN }}-final
+          path: ep${{ env.NN }}-final.mp4
+          retention-days: 30
+          compression-level: 0
