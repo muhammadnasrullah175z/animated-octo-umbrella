@@ -166,7 +166,9 @@ jobs:
             --image-sequence-pattern='f_[frame].[ext]' --log=info
           d=$(( $(date +%s) - start )); n=$(( ${{ matrix.end }} - ${{ matrix.start }} + 1 ))
           echo "job ${{ matrix.nn }}: $n frame, $d s, $(python3 -c "print(round($d/$n,2))") s/frame" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "{\"job\":\"${{ matrix.nn }}\",\"start\":${{ matrix.start }},\"end\":${{ matrix.end }},\"detik\":$d}" > out/waktu-${{ matrix.nn }}.json
+          cpu=$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -1 | tr -d '"'); avx512=$(grep -q -w avx512f /proc/cpuinfo && echo 1 || echo 0)
+          echo "job ${{ matrix.nn }} cpu: $cpu (avx512=$avx512)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "{\"job\":\"${{ matrix.nn }}\",\"start\":${{ matrix.start }},\"end\":${{ matrix.end }},\"detik\":$d,\"cpu\":\"$cpu\",\"avx512\":$avx512}" > out/waktu-${{ matrix.nn }}.json
       - name: cek jumlah frame + tandai frame tumpang/kontrol
         if: inputs.mode != 'still'
         working-directory: main
@@ -308,3 +310,4 @@ jobs:
           path: frames/
           retention-days: 14
           compression-level: 0
+
