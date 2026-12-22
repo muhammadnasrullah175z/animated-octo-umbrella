@@ -278,6 +278,8 @@ jobs:
       - name: MP4 + tes pascarender + kesalahan otomatis
         if: inputs.mode != 'still'
         run: |
+          # audio final boleh disimpan sebagai FLAC (batas ukuran unggah); ubah ke WAV sebelum finalize/QC
+          if [ -f "main/public/episodes/$EP/mix.flac" ] && [ ! -f "main/public/episodes/$EP/mix.wav" ]; then ffmpeg -nostdin -y -loglevel error -i "main/public/episodes/$EP/mix.flac" -c:a pcm_s16le "main/public/episodes/$EP/mix.wav"; fi
           bash main/scripts/finalize.sh frames "main/public/episodes/$EP/mix.wav" "ep${NN}-final.mp4" 30
           set +e
           python3 main/core/tests/postrender.py frames "$TOTAL" "ep${NN}-final.mp4" "main/public/episodes/$EP/mix.wav" > qc/postrender.json; rc1=$?
