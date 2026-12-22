@@ -223,7 +223,7 @@ jobs:
           ls -R still | head -50
           python3 main/core/tests/detektor.py lembar-still still still/lembar.jpg || true
           for d in still/sesudah still/sebelum; do
-            [ -d "$d" ] && (python3 main/core/tests/r16_detail.py "$d"/*.png > "$d/r16.json" 2>&1 || true) && cat "$d/r16.json" | head -40
+            if [ -d "$d" ]; then (python3 main/core/tests/r16_detail.py "$d"/*.png > "$d/r16.json" 2>&1 || true); head -40 "$d/r16.json"; fi
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: inputs.mode == 'still'
