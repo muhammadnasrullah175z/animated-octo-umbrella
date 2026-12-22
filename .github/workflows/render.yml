@@ -162,7 +162,7 @@ jobs:
         run: |
           start=$(date +%s)
           npx remotion render src/index.ts ${{ needs.siapkan.outputs.comp }} out/ --sequence --image-format=jpeg --jpeg-quality=95 \
-            --frames=${{ matrix.start }}-${{ matrix.end }} --gl=swangle --concurrency=1 \
+            --frames=${{ matrix.start }}-${{ matrix.end }} --gl=swangle --concurrency=1 --timeout=180000 \
             --image-sequence-pattern='f_[frame].[ext]' --log=info
           d=$(( $(date +%s) - start )); n=$(( ${{ matrix.end }} - ${{ matrix.start }} + 1 ))
           echo "job ${{ matrix.nn }}: $n frame, $d s, $(python3 -c "print(round($d/$n,2))") s/frame" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -187,7 +187,7 @@ jobs:
   gabung:
     needs: [siapkan, render]
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 360
     env:
       NN: ${{ needs.siapkan.outputs.nn }}
       EP: ${{ inputs.episode }}
@@ -232,13 +232,38 @@ jobs:
           path: still/
           retention-days: 30
       # ---------- penuh / perbaikan ----------
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - name: tunggu run dasar selesai (perbaikan)
         if: inputs.mode == 'perbaikan'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ inputs.base_run_id }}
+        run: |
+          for i in $(seq 1 340); do
+            st=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BASE" --jq .status)
+            echo "run dasar $BASE: $st"; [ "$st" = "completed" ] && exit 0; sleep 60
+          done
+          echo "run dasar belum selesai"; exit 1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        id: dm
+        if: inputs.mode == 'perbaikan'
+        continue-on-error: true
         with:
           name: ep${{ env.NN }}-master
           path: frames
           run-id: ${{ inputs.base_run_id }}
           github-token: ${{ github.token }}
+      # run dasar belum sempat membuat master (mis. ada job gagal): pakai frames-NN yang berhasil dari run itu
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: inputs.mode == 'perbaikan' && steps.dm.outcome == 'failure'
+        with:
+          pattern: frames-*
+          path: frames
+          merge-multiple: true
+          run-id: ${{ inputs.base_run_id }}
+          github-token: ${{ github.token }}
+      - name: bersihkan frame tumpang dari run dasar
+        if: inputs.mode == 'perbaikan' && steps.dm.outcome == 'failure'
+        run: rm -f frames/t_*.jpg frames/waktu-*.json; ls frames | wc -l
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: inputs.mode != 'still'
         with:
