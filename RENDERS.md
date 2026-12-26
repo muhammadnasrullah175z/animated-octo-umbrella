@@ -2,6 +2,7 @@
 
 | Tanggal (UTC) | Episode | ref | Jenis | Run | Status | Durasi | MP4 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-26 23:53 | 00-uji-adegan | c0b86ca | still frame 0, 45, 90, 135, 180, 225, 270, 359, skala 0,5 (UjiDunia00) | [52027792606](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/52027792606) | dipicu | – | – |
 | 2026-12-26 15:25 | 00-uji-adegan | 40a59b4, banding 54c3119 | still frame 30, 90, 150, skala 0,5 (latar v3) | [51967868052](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/51967868052) | berhasil | – | – |
 | 2026-12-26 02:36 | 03-kebun-apung | 8ef1ee5 | still 18 frame (adegan R26 dan retakan tanah), skala 0,5 | [51884967877](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/51884967877) | dipicu | – | – |
 | 2026-12-25 06:41 | 03-kebun-apung | 3b2579f | still 8 frame (SheetNekSari), skala 0,5 | [51741449583](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/51741449583) | dipicu | – | – |
