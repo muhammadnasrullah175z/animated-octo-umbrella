@@ -2,6 +2,7 @@
 
 | Tanggal (UTC) | Episode | ref | Jenis | Run | Status | Durasi | MP4 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-26 15:25 | 00-uji-adegan | 40a59b4, banding 54c3119 | still frame 30, 90, 150, skala 0,5 (latar v3) | [51967868052](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/51967868052) | berhasil | – | – |
 | 2026-12-26 02:36 | 03-kebun-apung | 8ef1ee5 | still 18 frame (adegan R26 dan retakan tanah), skala 0,5 | [51884967877](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/51884967877) | dipicu | – | – |
 | 2026-12-25 06:41 | 03-kebun-apung | 3b2579f | still 8 frame (SheetNekSari), skala 0,5 | [51741449583](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/51741449583) | dipicu | – | – |
 | 2026-12-22 04:03 | 04-mesin-tetas-telur | ep04-siap-render (76ca967) | penuh, 20 job, frame 0–3767 | [50968596947](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/50968596947) | berjalan; job 10–11 gagal (timeout frame pertama) | – | – |
