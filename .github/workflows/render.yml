@@ -7,6 +7,7 @@
 #               ditimpa ke master dari `base_run_id`, lalu MP4 + QC digabung ulang
 #   rilis     : tanpa render; taruh MP4 dari artifact run `base_run_id` ke Releases (link publik)
 # MP4 ditaruh di Releases (tag video-k-epNN) HANYA lewat mode rilis, sesudah pemilik menyetujui. Penuh/perbaikan tidak merilis.
+# Mode rilis menolak tanpa episodes/NN/persetujuan-rilis.json (main) yang run_id-nya sama dengan base_run_id.
 # Artifact: frame (2 hari), master frame JPEG q95 (14 hari), MP4 final dan QC (30 hari). Tidak ada kode sumber atau secret.
 name: render
 on:
@@ -372,6 +373,8 @@ jobs:
     if: always() && inputs.mode == 'rilis'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # pemilik dapat menambah "Required reviewers" pada environment ini (Settings > Environments) sebagai gerbang kedua
+    environment: rilis
     permissions:
       contents: write
       actions: read
@@ -381,8 +384,36 @@ jobs:
     steps:
       - id: n
         run: |
-          [[ "$EP" =~ ^[0-9]{2}- ]]
+          [[ "$EP" =~ ^[0-9]{2}-[a-z0-9-]+$ ]]
           echo "nn=${EP:0:2}" >> "$GITHUB_OUTPUT"
+      # persetujuan dibaca dari branch utama repo privat, bukan dari ref yang diminta
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ env.MAIN_REPO }}
+          ref: main
+          token: ${{ secrets.ASAL_RAKIT_READ_TOKEN }}
+          path: main
+          sparse-checkout: episodes/${{ inputs.episode }}
+          persist-credentials: false
+      - name: cek persetujuan pemilik
+        env:
+          BASE: ${{ inputs.base_run_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+          ep, base = os.environ['EP'], os.environ.get('BASE', '')
+          p = f'main/episodes/{ep}/persetujuan-rilis.json'
+          def tolak(s): print(f'::error::rilis ditolak: {s}'); sys.exit(1)
+          if not re.fullmatch(r'[0-9]+', base): tolak('base_run_id kosong atau bukan angka')
+          if not os.path.isfile(p): tolak(f'episodes/{ep}/persetujuan-rilis.json belum ada di main')
+          try: d = json.load(open(p, encoding='utf-8'))
+          except Exception: tolak('catatan persetujuan bukan JSON yang sah')
+          if not isinstance(d, dict) or d.get('disetujui') is not True: tolak('disetujui bukan true')
+          if str(d.get('run_id', '')) != base: tolak(f'persetujuan untuk run {d.get("run_id")}, bukan {base}')
+          for k in ('tanggal', 'kutipan'):
+              if not str(d.get(k) or '').strip(): tolak(f'{k} kosong')
+          print('persetujuan pemilik cocok untuk run', base)
+          PY
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ep${{ steps.n.outputs.nn }}-final
