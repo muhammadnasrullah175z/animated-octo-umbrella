@@ -6,7 +6,7 @@
 #   perbaikan : hanya rentang frame di `frames` (mis. 1200-1260,3300-3330) + 1 frame kontrol per rentang,
 #               ditimpa ke master dari `base_run_id`, lalu MP4 + QC digabung ulang
 #   rilis     : tanpa render; taruh MP4 dari artifact run `base_run_id` ke Releases (link publik)
-# Sesudah penuh/perbaikan berhasil, MP4 final otomatis ditaruh di Releases dengan tag video-k-epNN (seri gaya kertas; video-epNN milik seri lama tidak disentuh).
+# MP4 ditaruh di Releases (tag video-k-epNN) HANYA lewat mode rilis, sesudah pemilik menyetujui. Penuh/perbaikan tidak merilis.
 # Artifact: frame (2 hari), master frame JPEG q95 (14 hari), MP4 final dan QC (30 hari). Tidak ada kode sumber atau secret.
 name: render
 on:
@@ -369,7 +369,7 @@ jobs:
           compression-level: 0
   rilis:
     needs: gabung
-    if: always() && (inputs.mode == 'rilis' || (inputs.mode != 'still' && needs.gabung.result == 'success'))
+    if: always() && inputs.mode == 'rilis'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
