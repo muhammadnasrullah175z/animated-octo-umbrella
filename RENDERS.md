@@ -2,6 +2,7 @@
 
 | Tanggal (UTC) | Episode | ref | Jenis | Run | Status | Durasi | MP4 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 06:03 | 01-lele-ember | 505f4b6 | still frame 0, 1 (Uji3DTokoh, uji gaya 3D tokoh) | [52066321605](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/52066321605) | dipicu | - | - |
 | 2026-12-27 01:39 | 00-uji-adegan | 01b877f | penuh, 20 job, frame 0–899 (UjiKlip00, klip uji 30 detik tanpa audio) | [52039278803](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/52039278803) | berhasil | 30,0 dtk (render sekitar 10 menit) | [MP4](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/releases/download/video-ep00/ep00-final.mp4) |
 | 2026-12-26 23:59 | 00-uji-adegan | 560001e | still 8 frame (UjiDunia00, jalur diperbaiki), skala 0,5 | [52028368497](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/52028368497) | dipicu | – | – |
 | 2026-12-26 23:53 | 00-uji-adegan | c0b86ca | still frame 0, 45, 90, 135, 180, 225, 270, 359, skala 0,5 (UjiDunia00) | [52027792606](https://github.com/muhammadnasrullah175z/animated-octo-umbrella/actions/runs/52027792606) | dipicu | – | – |
