@@ -34,7 +34,7 @@ on:
         required: false
         default: ''
       skala:
-        description: 'still: skala gambar (1 = 1080x1920)'
+        description: 'still: skala gambar (1 = ukuran komposisi)'
         required: false
         default: '1'
       ref_banding:
@@ -117,6 +117,7 @@ jobs:
       comp: ${{ steps.m.outputs.comp }}
       timeout: ${{ steps.m.outputs.timeout }}
       nn: ${{ steps.m.outputs.nn }}
+      fps: ${{ steps.m.outputs.fps }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -173,8 +174,10 @@ jobs:
                   elif b + 1 < T and (b + 1) not in S: r1, sp = b + 1, b + 2  # kontrol sesudah (1-based = b+2)
                   inc.append({'nn': f'{i + 1:02d}', 'label': '', 'ref': E['REF'], 'frames': f'{a}-{b}', 'start': r0, 'end': r1, 'sp': sp, 'spk': 'k' if sp else ''})
           nn = ep[:2]
+          # fps video dari render.json (episode lama tanpa kunci fps tetap 30)
+          fps = int(R.get('fps', 30)); assert 1 <= fps <= 120, f'fps tidak sah: {fps}'
           with open(E['GITHUB_OUTPUT'], 'a') as o:
-              o.write(f"matrix={json.dumps({'include': inc})}\nnode={R['node']}\ntotal={T}\ncomp={comp}\ntimeout={R['timeout_minutes_job']}\nnn={nn}\n")
+              o.write(f"matrix={json.dumps({'include': inc})}\nnode={R['node']}\ntotal={T}\ncomp={comp}\ntimeout={R['timeout_minutes_job']}\nnn={nn}\nfps={fps}\n")
           print(mode, len(inc), 'job'); [print(x) for x in inc]
           PY
   render:
@@ -250,6 +253,8 @@ jobs:
       NN: ${{ needs.siapkan.outputs.nn }}
       EP: ${{ inputs.episode }}
       TOTAL: ${{ needs.siapkan.outputs.total }}
+      FPS: ${{ needs.siapkan.outputs.fps }}
+      FPS_VIDEO: ${{ needs.siapkan.outputs.fps }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -339,8 +344,9 @@ jobs:
           # audio final boleh disimpan sebagai FLAC (batas ukuran unggah); ubah ke WAV sebelum finalize/QC
           if [ -f "main/public/episodes/$EP/mix.flac" ] && [ ! -f "main/public/episodes/$EP/mix.wav" ]; then ffmpeg -nostdin -y -loglevel error -i "main/public/episodes/$EP/mix.flac" -c:a pcm_s16le "main/public/episodes/$EP/mix.wav"; fi
           # klip uji (episode 00-) boleh tanpa audio: pakai audio hening; episode asli tetap wajib punya mix
-          if [[ "$EP" == 00-* ]] && [ ! -f "main/public/episodes/$EP/mix.wav" ]; then mkdir -p "main/public/episodes/$EP"; ffmpeg -nostdin -y -loglevel error -f lavfi -i anullsrc=r=48000:cl=stereo -t $(( TOTAL / 30 )) -c:a pcm_s16le "main/public/episodes/$EP/mix.wav"; fi
-          bash main/scripts/finalize.sh frames "main/public/episodes/$EP/mix.wav" "ep${NN}-final.mp4" 30
+          if [[ "$EP" == 00-* ]] && [ ! -f "main/public/episodes/$EP/mix.wav" ]; then mkdir -p "main/public/episodes/$EP"; ffmpeg -nostdin -y -loglevel error -f lavfi -i anullsrc=r=48000:cl=stereo -t "$(awk -v n="$TOTAL" -v f="$FPS" 'BEGIN { printf "%.6f", n / f }')" -c:a pcm_s16le "main/public/episodes/$EP/mix.wav"; fi
+          echo "fps video: $FPS (dari render.json)" | tee -a "$GITHUB_STEP_SUMMARY"
+          bash main/scripts/finalize.sh frames "main/public/episodes/$EP/mix.wav" "ep${NN}-final.mp4" "$FPS"
           set +e
           python3 main/core/tests/postrender.py frames "$TOTAL" "ep${NN}-final.mp4" "main/public/episodes/$EP/mix.wav" > qc/postrender.json; rc1=$?
           python3 main/core/tests/detektor.py periksa frames "$TOTAL" "main/episodes/$EP/render/shots.json" qc "${{ inputs.frames }}"; rc2=$?
